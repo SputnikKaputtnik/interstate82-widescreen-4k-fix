@@ -2,6 +2,8 @@
 
 Small, source-available compatibility shim that makes the **GOG release of Interstate '82** run on Windows 10 and 11 — and adds the **4K and widescreen resolutions the game never shipped with**.
 
+**It also repairs the game's AI on fast PCs.** Above 100 fps, which current PCs often exceed in 1080p, the original game stops steering its AI cars altogether: enemies, allies and traffic drive straight on, leave the road and get stuck, and missions that depend on them break. With this patch they steer at any frame rate (details under [What it fixes](#what-it-fixes)).
+
 Interstate '82 was built for 4:3 and 5:4 monitors: it offers exactly four resolutions (640x480, 800x600, 1024x768, 1280x1024) and rejects everything else, so no config file or wrapper can give you 16:9. This shim widens that filter, and **1920x1080 and 3840x2160 appear in the game's own video options**. The engine renders the wider frame natively instead of stretching it, the HUD moves to the screen edges — and it scales the HUD with the resolution, so 4K stays readable rather than shrinking into a corner.
 
 4K measured around 100 fps on an RTX 4070 Ti where 1080p reached 240, so it costs roughly what the extra pixels are worth and nothing more.
@@ -18,6 +20,7 @@ Project page: https://sputnikkaputtnik.github.io/interstate82-widescreen-4k-fix/
 
 ## What it fixes
 
+- AI cars that do not steer above 100 fps. The function that turns the way to the next path point into a steering command returns 0 whenever a frame took less than 0.01 s, so at a high frame rate every AI car drives straight on, off its path and into whatever is in the way, and missions that depend on them go wrong. In testing on the campaign mission "Ambush!", the red truck that comes towards you at the start and follows a fixed path drove the same line at all six starts at 60 fps and at none of six at 120 fps, where it got stuck three times. With the fix it drives the 60 fps line at 120 fps as well. The game's frame rate is not limited; if you want a limit anyway, see [Optional: frame rate limit](#optional-frame-rate-limit).
 - DirectDraw/Direct3D 1-7 presentation through [DDrawCompat](https://github.com/narzoul/DDrawCompat), configured for borderless fullscreen and with 16x anisotropic texture filtering, which keeps distant ground and road textures sharp; with the longer draw distance there is a lot more of both in view.
 - A mission/level-load crash in the tested GOG build by applying a narrowly targeted heap-compatibility workaround to `i82sim.dll`.
 - Keyboard controls that are dead in missions. DirectInput takes the names of the keyboard, the mouse and every key from Windows' language files, so on a German system it reports "Tastatur", "Maus" and "Leertaste". I82 finds each bound key by device name and key name, and its default bindings (`bindings.def`, inside `i82.zfs`) use "Keyboard" and English key names. With anything else the menus still work, but every in-mission action "does not exist". The proxy reports the system keyboard and mouse as "Keyboard" and "Mouse", and every key by its canonical English DirectInput name, whatever the Windows language.
@@ -44,14 +47,14 @@ The shim no longer hardcodes any address inside `i82sim.dll`, but it has only be
 
 1. Back up the game directory.
 2. Download DDrawCompat upstream and copy its `ddraw.dll` next to `i82stubz.exe`.
-3. Download the ZIP from the [latest release](https://github.com/SputnikKaputtnik/interstate82-widescreen-4k-fix/releases/latest) and extract it into the game directory, next to `i82stubz.exe`; confirm replacing `winmm.dll`. It contains a `README.txt` with these steps, `dinput.dll`, `winmm.dll`, the DDrawCompat profile `DDrawCompat-i82stubz.ini` and the optional draw-distance tool `patch_viewdistance.exe`. `SHA256SUMS.txt` in the release lets you verify the ZIP and every file in it. If you would rather not run prebuilt binaries, build the DLLs and the tool yourself (see [Build](#build)); the profile is also in this repository.
+3. Download the ZIP from the [latest release](https://github.com/SputnikKaputtnik/interstate82-widescreen-4k-fix/releases/latest) and extract it into the game directory, next to `i82stubz.exe`; confirm replacing `winmm.dll`. It contains a `README-widescreen-patch.txt` with these steps, `dinput.dll`, `winmm.dll`, the DDrawCompat profile `DDrawCompat-i82stubz.ini` and the optional draw-distance tool `patch_viewdistance.exe`. `SHA256SUMS.txt` in the release lets you verify the ZIP and every file in it. If you would rather not run prebuilt binaries, build the DLLs and the tool yourself (see [Build](#build)); the profile is also in this repository.
 4. Select the resolution in the game under Options → Graphics. The profile lists 1920x1080 and 3840x2160 under `SupportedResolutions`. DDrawCompat's default already includes every mode your display reports (`native`), so on most systems the line changes nothing. It keeps both modes available on a display that does not report them, and DDrawCompat then scales them to the desktop.
 
    The `.def` files are only needed to build the DLLs; they do not need to be copied to the game directory.
 
 5. Start `i82stubz.exe` normally. No DxWnd launcher is required.
 
-Upgrading from an earlier version: extract the ZIP over the old files. An `i82patch.ini` from v1.7 and an `ogg-winmm.dll` left over from v1.4 are no longer needed and can be deleted. If you have edited your profile, keep your copy instead of the one in the ZIP and make sure it has the lines `GdiInterops = none` and `TextureFilter = af16x`. If you use the draw-distance patch, run the new `patch_viewdistance.exe` once; it now gives every level 3x. The `dinput_orig.dll` that versions before 1.3 needed can stay or be deleted. If it is there, the shim still uses it. Up to v1.3.2 the shim reported the keyboard without a name, so a `bindings.usr` saved from the Controls screen with those versions names its device `""`. On the first start v1.3.3 changes those entries to `"Keyboard"` and keeps the old file as `bindings.usr.before-v1.3.3`. Your key assignments stay as they were.
+Upgrading from an earlier version: extract the ZIP over the old files. The ZIPs of v1.7 to v1.8 contained a `README.txt` that replaced the game's own `readme.txt`; to get the original back, copy `help\readme.txt` over it, which is the same file. An `i82patch.ini` from v1.7 and an `ogg-winmm.dll` left over from v1.4 are no longer needed and can be deleted. If you have edited your profile, keep your copy instead of the one in the ZIP and make sure it has the lines `GdiInterops = none` and `TextureFilter = af16x`. If you use the draw-distance patch, run the new `patch_viewdistance.exe` once; it now gives every level 3x. The `dinput_orig.dll` that versions before 1.3 needed can stay or be deleted. If it is there, the shim still uses it. Up to v1.3.2 the shim reported the keyboard without a name, so a `bindings.usr` saved from the Controls screen with those versions names its device `""`. On the first start v1.3.3 changes those entries to `"Keyboard"` and keeps the old file as `bindings.usr.before-v1.3.3`. Your key assignments stay as they were.
 
 The included DDrawCompat profile deliberately uses `FullscreenMode = borderless`, not exclusive fullscreen. It was the stable, confirmed mode for this setup.
 
@@ -81,6 +84,7 @@ gcc -O2 -s -o patch_viewdistance.exe patch_viewdistance.c
 - Both game modules are packed, so their code is still encrypted for a short while after they appear in the loader's module list. The patch therefore never writes while a `LoadLibrary` call is in progress, and it keeps retrying until a scan actually matches instead of assuming the first attempt saw real code. A module counts as patched only while the patched bytes are still there, so a module the game unloads and loads again, as it does on "Restart Mission", is patched again.
 - It redirects three groups of imports: `HeapSize`, `HeapReAlloc` and `HeapFree` in `i82sim.dll`; the `LoadLibrary` family in `i82stubz.exe`, so the heap hooks are in place the moment the module is mapped rather than a poll interval later; and `MessageBoxA` in `i82sim.dll` and `I82ShellDll.dll`.
 - For the wheel and weapon detail it rewrites three absolute operands in `i82sim.dll`: the distance limits of those two tests are read from a value inside `dinput.dll` instead of the game's own constants, which stay untouched. Each site is found by its instruction pattern, and nothing is written unless the whole pattern matches.
+- For the steering of AI cars it rewrites one more operand of that kind: the minimum frame time is read from a value inside `dinput.dll`, which is 0.
 - For the render batches it rewrites four immediate operands in `i82sim.dll`: the size of the per-frame vertex buffer and of the batch list (its allocation, the count kept in front of it and the count it is built with). Both sites are found by their instruction pattern, and nothing is written unless the whole pattern matches.
 - For Hor+ it replaces two six-byte stores in `i82sim.dll`'s camera code -- the ones that save tan(fov/2) when the camera is set up and when its field of view changes -- with calls to a few instructions of its own that scale the value for viewports wider than 4:3 before storing it. The field of view itself keeps its value.
 - The shim patches `i82sim.dll` from two threads, the one loading the game's modules and a backstop poll; a lock keeps the two from ever patching at the same time.
@@ -90,6 +94,16 @@ gcc -O2 -s -o patch_viewdistance.exe patch_viewdistance.c
 - Where the game has been given Windows' `winmm.dll`, `dinput.dll` loads the `winmm.dll` from the game directory and points the imports of those six functions and `mixerGetLineInfoA` in `mss32.dll` and `I82ShellDll.dll` at it. If that is still GOG's music DLL, it also serves its six `waveOut` imports from a DirectSound stream.
 - The shim writes two files. `dinput_msgbox.log` is written only when such a popup is suppressed. `bindings.usr` is rewritten once, and only if it still has device names left empty by v1.3.2 or earlier; the old file is kept as `bindings.usr.before-v1.3.3`. There is no telemetry, no registry access and no background diagnostics.
 - To revert this method, remove `dinput.dll`, `ddraw.dll`, `DDrawCompat-i82stubz.ini` and, if an older version left one, `dinput_orig.dll`, and put GOG's `winmm.dll` back from your backup or with "Verify / Repair" in GOG Galaxy. Restore any other files from your backup if they existed before installation.
+
+## Optional: frame rate limit
+
+The included DDrawCompat profile has a switch for a frame rate limit, which is off by default. The game does not need it, but it saves power and keeps the fans quiet. In `DDrawCompat-i82stubz.ini`, change
+
+```ini
+FpsLimiter = off
+```
+
+to `FpsLimiter = flipend(60)` or another limit. DDrawCompat accepts 10 to 200; with a value outside that range it uses 60. The change takes effect at the next start of the game. This needs no RivaTuner, which crashes the game if it is already running at the start (see [Troubleshooting](#troubleshooting)).
 
 ## Hor+ field of view
 
