@@ -675,12 +675,27 @@ static void widen_display_modes(void){
  * back. */
 static float g_farSq=1.0e12f;           /* squared metres: never reached */
 
+/* AI cars above 100 fps go through the same table. The function that turns
+ * the angle to the next path point into a steering command returns 0 when the
+ * frame took less than 0.01 s:
+ *
+ *   steering D9 05 <dt> DD 5D xx DD 45 xx D9 5D xx D9 45 xx
+ *            D8 1D <addr>          fcomp [0.01]
+ *            DF E0 F6 C4 01 74 08 D9 05 <0.0> EB xx 8B 55 xx D9 42 34
+ *
+ * so no AI car steers at all at a high frame rate: they drive straight on
+ * until they hit something. Nothing after the test uses the frame time, and
+ * the regulator behind it works by elapsed time. The game's 0.01 serves two
+ * other places too, so the operand is pointed at a limit of our own: 0. */
+static float g_minSteerDt=0.0f;
+
 typedef struct {
     const char* tag;
     const BYTE* sig;
     const char* mask;                   /* 'x' must match, '?' any byte */
     int nops;
     int opoff[2];                       /* operand offsets from the match */
+    float* limit;                       /* what those operands shall read */
     BYTE* done; BYTE* seen; int tries; DWORD* witness;
 } FarPatch;
 
@@ -691,9 +706,14 @@ static const BYTE g_wheelSig[]={
 static const BYTE g_weaponSig[]={
     0xA1,0,0,0,0, 0x8B,0x88,0x8C,0x01,0x00,0x00, 0x89,0x4D,0,
     0xD9,0x05,0,0,0,0, 0xD8,0x4D,0, 0xD8,0x05,0,0,0,0, 0xD9,0x5D,0};
+static const BYTE g_steerSig[]={
+    0xD9,0x05,0,0,0,0, 0xDD,0x5D,0, 0xDD,0x45,0, 0xD9,0x5D,0, 0xD9,0x45,0,
+    0xD8,0x1D,0,0,0,0, 0xDF,0xE0, 0xF6,0xC4,0x01, 0x74,0x08,
+    0xD9,0x05,0,0,0,0, 0xEB,0, 0x8B,0x55,0, 0xD9,0x42,0x34};
 static FarPatch g_far[]={
-    {"wheels", g_wheelSig, "xx????xxxxxxxxx?xx?xx?xxxxxx?xx?xxxx",1,{2,0}},
-    {"weapons",g_weaponSig,"x????xxxxxxxx?xx????xx?xx????xx?",2,{16,25}},
+    {"wheels", g_wheelSig, "xx????xxxxxxxxx?xx?xx?xxxxxx?xx?xxxx",1,{2,0},&g_farSq},
+    {"weapons",g_weaponSig,"x????xxxxxxxx?xx????xx?xx????xx?",2,{16,25},&g_farSq},
+    {"ai-steer",g_steerSig,"xx????xx?xx?xx?xx?xx????xxxxxxxxx????x?xx?xxx",1,{20,0},&g_minSteerDt},
 };
 #define N_FAR (sizeof g_far/sizeof g_far[0])
 
@@ -713,7 +733,7 @@ static BYTE* find_sig(BYTE* base,const BYTE* sig,const char* mask){
 }
 
 static void far_patch(FarPatch* f,HMODULE m){
-    DWORD mine=(DWORD)(DWORD_PTR)&g_farSq;
+    DWORD mine=(DWORD)(DWORD_PTR)f->limit;
     if(!m){ f->done=NULL; f->seen=NULL; f->tries=0; f->witness=NULL; return; }
     if(f->done==(BYTE*)m){
         if(!f->witness || !readable(f->witness,4) || *f->witness==mine) return;
