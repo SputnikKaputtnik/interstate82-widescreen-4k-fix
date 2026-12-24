@@ -2,7 +2,7 @@
 
 Small, source-available compatibility shim that makes the **GOG release of Interstate '82** run on Windows 10 and 11 — and adds the **4K and widescreen resolutions the game never shipped with**.
 
-**It also repairs the game's AI on fast PCs.** Above 100 fps, which any current PC reaches easily, the original game stops steering its AI cars altogether: enemies, allies and traffic drive straight on, leave the road and get stuck, and missions that depend on them break. With this patch they steer at any frame rate (details under [What it fixes](#what-it-fixes)).
+**It also repairs the game's AI on fast PCs.** Above 100 fps, which current PCs often exceed in 1080p, the original game stops steering its AI cars altogether: enemies, allies and traffic drive straight on, leave the road and get stuck, and missions that depend on them break. With this patch they steer at any frame rate (details under [What it fixes](#what-it-fixes)).
 
 Interstate '82 was built for 4:3 and 5:4 monitors: it offers exactly four resolutions (640x480, 800x600, 1024x768, 1280x1024) and rejects everything else, so no config file or wrapper can give you 16:9. This shim widens that filter, and **1920x1080 and 3840x2160 appear in the game's own video options**. The engine renders the wider frame natively instead of stretching it, the HUD moves to the screen edges — and it scales the HUD with the resolution, so 4K stays readable rather than shrinking into a corner.
 
